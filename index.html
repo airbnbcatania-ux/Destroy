@@ -5968,6 +5968,46 @@ function iapEvent(t,msg){if(t==='prices'){if($('ov')&&$('ov').style.display==='f
     b.disabled=false;b.className='b3 red';b.style.minWidth='86px';
     if(on){b.textContent=pr[id]||PREMIUM[i].p;b.onclick=()=>iapBuy(i);}else{b.textContent=PREMIUM[i].p;b.onclick=()=>toast('Acquistabile nell\'app Android da Google Play');b.style.opacity='.6';}});};})();
 
+// ======================= v2.2 · ERE COSMICHE: lo sfondo cambia ogni 10 ondate =======================
+// Ogni 10 ondate (dopo il boss) la flotta "salta" in una nuova regione dello spazio:
+// salto a curvatura, flash, nuovo tema + palette coordinata, banner dell'era e suono.
+const ERAS=[
+ {th:'classic',p:0,n:'Settore d\'origine',e:'🪐'},
+ {th:'nebula', p:2,n:'Nebulosa Viola',e:'☁️'},
+ {th:'rocks',  p:1,n:'Fascia di Asteroidi',e:'☄️'},
+ {th:'aurora', p:3,n:'Aurora Siderale',e:'🌈'},
+ {th:'nova',   p:4,n:'Cuore di Supernova',e:'💥'},
+ {th:'hole',   p:5,n:'Orizzonte degli Eventi',e:'🕳️'}];
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+function eraOk(){return R&&!R.net&&!R.pvp&&!R.dm&&!R.rngW;}
+function eraStart(){const pk=S.bg||'classic';if(pk==='random')return Math.floor(Math.random()*ERAS.length);const i=ERAS.findIndex(e=>e.th===pk);return i<0?0:i;}
+function eraIdx(w){return Math.floor(Math.max(0,(w||1)-1)/10);}
+function eraInfo(n){const L=ERAS.length,b=(R.era0||0)+n,E=ERAS[b%L],cyc=Math.floor(n/L);return{E,cyc,pal:(E.p+cyc)%BGPAL.length};}
+function eraApply(n,fx){const I=eraInfo(n);R.eraN=n;R.bgTheme=I.E.th;R.bgPal=BGPAL[I.pal];R.bgSeed=1+Math.floor(Math.random()*1e6);
+  try{bgReset();}catch(e){}groundKey='';
+  if(!fx)return;
+  R.eraFx={t0:performance.now(),c:R.bgPal.c};
+  const lo=n*10+1,hi=n*10+10;
+  R.banner={t:'ERA '+(n+1)+(I.cyc?' · '+ROMAN[Math.min(10,I.cyc+1)]:''),c:R.bgPal.c[1],l:2.6,s:I.E.e+' '+I.E.n+' · ondate '+lo+'–'+hi,sc:'#ffffff'};
+  try{sfx('evolve');}catch(e){}try{buzz([40,60,90]);}catch(e){}
+  S.eras=S.eras||{};const k=I.E.th;if(!S.eras[k]){S.eras[k]=1;try{save();}catch(e){}}}
+// avvio partita: era coerente con l'ondata di partenza (anche con le partenze avanzate)
+(function(){const _sr=startRun;startRun=function(){const r=_sr.apply(this,arguments);try{if(eraOk()){R.era0=eraStart();eraApply(eraIdx(R.wave),false);}}catch(e){console.error(e);}return r;};})();
+// nuova ondata: 11, 21, 31… = salto in una nuova era
+(function(){const _nw=nextWave;nextWave=function(){const r=_nw.apply(this,arguments);try{if(eraOk()&&R.eraN!=null){const n=eraIdx(R.wave);if(n!==R.eraN)eraApply(n,true);}}catch(e){console.error(e);}return r;};})();
+// salto a curvatura sopra lo sfondo (sotto navi e nemici)
+(function(){const _dg=drawGround;drawGround=function(cw,ch,sec){const r=_dg.apply(this,arguments);
+  try{const F=R&&R.eraFx;if(F){const k=(performance.now()-F.t0)/1000;if(k>1.6){R.eraFx=null;}else{
+    const cx=cw/2,cy=ch*0.45,a=k<0.25?k/0.25:Math.max(0,1-(k-0.25)/1.35);
+    g.save();g.globalCompositeOperation='lighter';
+    for(let i=0;i<70;i++){const an=i*2.399,sp=(0.15+((i*37)%100)/100)*(1+k*3),r0=40+((k*900*sp)%(Math.max(cw,ch)));
+      g.strokeStyle=F.c[i%3];g.globalAlpha=a*0.8;g.lineWidth=1+(i%3);g.beginPath();g.moveTo(cx+Math.cos(an)*r0,cy+Math.sin(an)*r0);g.lineTo(cx+Math.cos(an)*(r0+60+sp*90),cy+Math.sin(an)*(r0+60+sp*90));g.stroke();}
+    const fl=k<0.35?1-Math.abs(k-0.18)/0.18:0;if(fl>0){g.globalAlpha=Math.min(1,fl)*0.9;g.fillStyle=F.c[1];g.fillRect(0,0,cw,ch);g.globalAlpha=Math.min(1,fl)*0.6;g.fillStyle='#fff';g.fillRect(0,0,cw,ch);}
+    g.restore();}}}catch(e){}
+  return r;};})();
+
+try{BGT[0].d='Parte dal settore, nuova era ogni 10 ondate';BGT[1].d='Era iniziale a sorpresa, poi cambia ogni 10 ondate';for(const b of BGT.slice(2))b.d+=' · era iniziale';}catch(e){}
+
 (function(){const s=document.createElement('style');s.id='v18css';s.textContent=`
 /* ---- FAZIONI ---- */
 #facPick{position:fixed;inset:0;z-index:9000;background:radial-gradient(ellipse at 50% 0,#2a1a5a,#05020e 70%);display:flex;flex-direction:column;gap:10px;padding:calc(16px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));overflow:auto;animation:fpIn .5s ease-out}
