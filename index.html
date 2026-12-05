@@ -4826,7 +4826,7 @@ function profRender(){profLayout();const L=level(),got=BADGES.filter(b=>S.badges
    <div class="phXp"><div><i style="width:${100*L.cur/L.need}%"></i></div><small>Livello ${L.lv} · ${fmt(L.cur)} / ${fmt(L.need)} XP</small></div>
    <div class="phChips"><div><b style="color:${lg.c}">🏆 ${fmt(c)}</b><small>Coppe PvP</small></div><div><b>🌊 ${bw}</b><small>Miglior ondata</small></div><div><b>📖 ${Object.keys(cs.done).length}/${CAMP.length}</b><small>Campagna</small></div><div><b>🏅 ${got.length}</b><small>Badge</small></div></div>`;}
   profAccRender();
-  const v=$('profVer');if(v)v.innerHTML=`<b>DESTROY: battili tutti!</b><span>Versione ${GAME_VER} · build ${GAME_BUILD}</span><small>© NABBINATOR'S STUDIO</small>`;}
+  const v=$('profVer');if(v)v.innerHTML=`<b>DESTROY: battili tutti!</b><span>Versione ${GAME_VER} · build ${GAME_BUILD}</span><small>© 2026 NABBINATOR'S STUDIO · Tutti i diritti riservati</small>`;}
 function profAccRender(){const a=$('profAcc');if(a){const p=accProv(),ai=acctInfo(),last=+localStorage.getItem('destroy_cs')||0;
    a.innerHTML=p?`<div class="paHead"><span class="paIc ${p}">${PROV[p].ic}</span><div><small>ACCOUNT COLLEGATO</small><b>${PROV[p].n}</b><i>${esc(ai.email||ai.name||'')}</i></div><span class="paOk">☁️</span></div>
      <div class="paNote">✅ Progressi salvati nel cloud${last?' · ultimo salvataggio '+new Date(last).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}</div>
@@ -5432,7 +5432,7 @@ profRender=function(){profLayout();const L=level(),pc=pcS(),fr=PC_FR.find(x=>x.i
   fp.className='pcPanel';fp.innerHTML=f?`<div class="pcPh">FAZIONE</div><div class="pfRow" style="--fc:${f.c}">${facCrest(S.fac,58)}<div><b>${f.n}</b><i>«${f.m}»</i><span>${f.perk} · ${f.pv}</span></div></div><button class="pcSmall" onclick="facChangeAsk()">Cambia fazione · ${FAC_CHANGE} ✦</button>`
     :`<div class="pcPh">FAZIONE</div><button class="pcSmall" onclick="facPick(false)">Scegli la tua fazione</button>`;
   profAccRender();const a=$('profAcc');if(a){a.classList.add('pcPanel');if(!a.querySelector('.pcPh'))a.insertAdjacentHTML('afterbegin','<div class="pcPh">ACCOUNT</div>');}
-  const v=$('profVer');if(v)v.innerHTML=`<b>DESTROY: battili tutti!</b><span>Versione ${GAME_VER2} · build ${GAME_BUILD}</span><small>© NABBINATOR'S STUDIO</small>`;};
+  const v=$('profVer');if(v)v.innerHTML=`<b>DESTROY: battili tutti!</b><span>Versione ${GAME_VER2} · build ${GAME_BUILD}</span><small>© 2026 NABBINATOR'S STUDIO · Tutti i diritti riservati</small>`;};
 function pcCustom(){sfx('click');const pc=pcS(),L=level();cupsInit();const best=Math.max(S.cups.pvp|0,S.cups.bestPvp|0),bl=LEAGUES.indexOf(league(best)),got=BADGES.filter(b=>S.badges[b.id]);
   const bans=[{id:'fac',n:'Fazione',ok:true,st:`background:linear-gradient(135deg,${(FACS[S.fac]||FACS.nucleo).c},${(FACS[S.fac]||FACS.nucleo).c2})`}].concat(ARENAS.map((A,i)=>({id:'ar'+i,n:A.n,ok:i<=bl,req:LEAGUES[i].ic+' '+fmt(LEAGUES[i].m),st:`background-image:url(${arenaThumb(i)})`})));
   modal(`<div class="pcCus"><div class="ru" style="font-size:22px">Personalizza la carta</div>
