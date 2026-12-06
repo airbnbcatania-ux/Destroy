@@ -6008,6 +6008,136 @@ function eraApply(n,fx){const I=eraInfo(n);R.eraN=n;R.bgTheme=I.E.th;R.bgPal=BGP
 
 try{BGT[0].d='Parte dal settore, nuova era ogni 10 ondate';BGT[1].d='Era iniziale a sorpresa, poi cambia ogni 10 ondate';for(const b of BGT.slice(2))b.d+=' · era iniziale';}catch(e){}
 
+// ======================= v2.2 · HANGAR DELLA SCORTA: vita delle navicelle alleate + potenziamenti =======================
+// In partita ogni navicella di scorta ha una barra vita: intercetta i colpi nemici, subisce gli speronamenti,
+// può essere abbattuta e torna in volo dopo la riparazione. Sopravvivendo alle ondate diventa veterana (★).
+// Nel menu, l'Hangar potenzia ogni reparto (Scafo, Armi) con i Frammenti ◇ e sblocca i Gradi I-II-III.
+const HG_SQ=[
+ {id:'tSoldier',n:'Caccia',ic:'🛩️',hp:0.15,req:'barracks',ranks:[
+   {n:'Grilletto rapido',d:'+12% velocità di tiro'},{n:'Manovre evasive',d:'15% di schivare i colpi'},{n:'Proiettili perforanti',d:'Ogni colpo trapassa un nemico in più'}]},
+ {id:'tGunner',n:'Cannonieri',ic:'🔫',hp:0.18,req:'barracks',ranks:[
+   {n:'Canne lunghe',d:'+15% gittata'},{n:'Munizioni pesanti',d:'+20% danno'},{n:'Fuoco di sbarramento',d:'Abbatte un proiettile nemico vicino ogni 1,5 s'}]},
+ {id:'tArty',n:'Bombardieri',ic:'💥',hp:0.13,req:'artillery',ranks:[
+   {n:'Testate larghe',d:'+25% raggio dell\'esplosione'},{n:'Carica potenziata',d:'+20% danno'},{n:'Ricarica automatica',d:'+25% velocità di tiro'}]},
+ {id:'tSniper',n:'Cecchini',ic:'🔭',hp:0.11,req:'snipers',ranks:[
+   {n:'Ottica avanzata',d:'+15% gittata'},{n:'Colpo passante',d:'Trapassa un nemico in più'},{n:'Punto debole',d:'25% di colpo critico x3'}]},
+ {id:'tCollector',n:'Raccoglitore',ic:'🧲',hp:0.14,req:'barracks',ranks:[
+   {n:'Motori potenziati',d:'+25% velocità di volo'},{n:'Scafo rinforzato',d:'+40% vita'},{n:'Kit di riparazione',d:'Ogni raccolta ripara la scorta del 3%'}]}];
+let HG_AIM=0.35;const HG_MAX=15,HG_RANK_AT=[10,20,30];
+const HG_MOD=[
+ {id:'bay',ic:'🔧',n:'Baia di riparazione',max:6,b:40,m:1.45,d:l=>`Navicelle abbattute di nuovo in volo in ${hgRespawn(l).toFixed(1)} s`},
+ {id:'nano',ic:'🧬',n:'Nanoriparatori',max:5,b:50,m:1.5,d:l=>`La scorta si ripara del ${(0.7+l*0.6).toFixed(1)}% al secondo fuori combattimento`},
+ {id:'phoenix',ic:'🔥',n:'Protocollo Fenice',max:5,b:60,m:1.5,d:l=>l?`Quando una navicella cade esplode: ${l*150}% del danno della torre nel raggio`:'Quando una navicella cade, esplode danneggiando i nemici vicini'}];
+function hgS(){S.hg=S.hg||{u:{},m:{}};S.hg.u=S.hg.u||{};S.hg.m=S.hg.m||{};for(const q of HG_SQ)S.hg.u[q.id]=S.hg.u[q.id]||{hull:0,gun:0};return S.hg;}
+function hgU(id){return hgS().u[id]||{hull:0,gun:0};}
+function hgRank(id){const u=hgU(id),t=u.hull+u.gun;return HG_RANK_AT.filter(x=>t>=x).length;}
+function hgM(id){return hgS().m[id]|0;}
+function hgCost(l){return Math.ceil(20*Math.pow(1.32,l));}
+function hgModCost(M,l){return Math.ceil(M.b*Math.pow(M.m,l));}
+function hgRespawn(l){return 15*(1-0.1*(l==null?hgM('bay'):l));}
+function hgUnlocked(q){return T(q.req)>0;}
+// statistiche di un reparto (rango, potenziamenti, veterano)
+function hgStat(id,vet){const u=hgU(id),r=hgRank(id),v=1+0.10*(vet|0);
+  const s={hpM:(1+0.10*u.hull)*v,dmgM:(1+0.08*u.gun)*v,rate:1,rng:1,aoe:1,dodge:0,pierce:0,crit:0,flak:0,spd:1,rep:0};
+  if(id==='tSoldier'){if(r>=1)s.rate*=1.12;if(r>=2)s.dodge=0.15;if(r>=3)s.pierce=1;}
+  if(id==='tGunner'){if(r>=1)s.rng*=1.15;if(r>=2)s.dmgM*=1.2;if(r>=3)s.flak=1;}
+  if(id==='tArty'){if(r>=1)s.aoe*=1.25;if(r>=2)s.dmgM*=1.2;if(r>=3)s.rate*=1.25;}
+  if(id==='tSniper'){if(r>=1)s.rng*=1.15;if(r>=2)s.pierce=1;if(r>=3)s.crit=0.25;}
+  if(id==='tCollector'){if(r>=1)s.spd*=1.25;if(r>=2)s.hpM*=1.4;if(r>=3)s.rep=0.03;}
+  return s;}
+function hgOn(){return R&&!R.net&&R.cnet!=='guest';}
+function hgMaxHp(u){const q=HG_SQ.find(x=>x.id===u.id);return Math.max(8,R.st.maxHp*(q?q.hp:0.2)*hgStat(u.id,u.vet).hpM);}
+function hgDamage(u,d){if(!u||u.dead||d<=0)return;const S0=hgStat(u.id,u.vet);if(S0.dodge&&Math.random()<S0.dodge){txt(u.x,u.y,'SCHIVATA','#9fd8ff',10,34);return;}
+  u.hp-=d;R.trDmg=(R.trDmg||0)+d;u.hitF=0.15;u.calm=0;if(u.hp<=0)hgKill(u);}
+function hgKill(u){u.dead=true;u.hp=0;const T0=TROOP[u.id];burst(u.x,u.y,T0.col,14,12);ring(u.x,u.y,40,T0.col);sfx('boom');
+  const q=HG_SQ.find(x=>x.id===u.id);txt(u.x,u.y,(u.vet?'★'.repeat(u.vet)+' ':'')+(q?q.n:'Scorta')+' abbattuto','#ff8a8a',12,40);
+  const ph=hgM('phoenix');if(ph){const rr=70;ring(u.x,u.y,rr,'#ffb44a');burst(u.x,u.y,'#ffb44a',18,10);for(const e of R.enemies)if(!e.dead&&dist(e.x,e.y,u.x,u.y)<rr)hit(e,R.st.dmg*1.5*ph,true);}
+  R.trDead=R.trDead||[];R.troops=R.troops.filter(o=>o!==u);u.rsp=hgRespawn();u.vet=0;u.wv=0;R.trDead.push(u);R.trLost=(R.trLost||0)+1;}
+// sostituisce l'aggiornamento della scorta: stessa formazione e mira di prima + vita, schivata, perk, veterani
+(function(){const _tu=troopsUpdate;troopsUpdate=function(dt){if(!hgOn())return _tu(dt);
+  const st=R.st;R.troops=R.troops||[];R.trDead=R.trDead||[];
+  // riparazione delle navicelle abbattute
+  for(let i=R.trDead.length-1;i>=0;i--){const u=R.trDead[i];u.rsp-=dt;if(u.rsp<=0){R.trDead.splice(i,1);if(lv(u.id)>R.troops.filter(o=>o.id===u.id).length){u.dead=false;u.x=R.tx;u.y=R.ty;u.hp=hgMaxHp(u);u.cd=0.5;u.calm=0;R.troops.push(u);ring(u.x,u.y,30,TROOP[u.id].col);}}}
+  for(const id in TROOP){const n=lv(id);let have=R.troops.filter(u=>u.id===id).length+R.trDead.filter(u=>u.id===id).length;
+    while(have<n){const u={id,x:R.tx+(Math.random()-.5)*40,y:R.ty+(Math.random()-.5)*40,a:0,cd:Math.random(),vet:0,wv:R.wave,calm:0};u.hp=hgMaxHp(u);R.troops.push(u);have++;}}
+  const N=R.troops.length,nano=0.007+0.006*hgM('nano');
+  R.troops.forEach((u,i)=>{const T0=TROOP[u.id],SS=hgStat(u.id,u.vet),mh=hgMaxHp(u);if(u.hp==null)u.hp=mh;if(u.hp>mh)u.hp=mh;
+    u.calm=(u.calm||0)+dt;if(u.calm>3&&u.hp<mh)u.hp=Math.min(mh,u.hp+mh*nano*dt);if(u.hitF>0)u.hitF-=dt;
+    if(T0.collect){const sp0=u.x,sq0=u.y,had=u.tg;collectorTick(u,i,N,dt);if(SS.spd>1){u.x+= (u.x-sp0)*(SS.spd-1);u.y+=(u.y-sq0)*(SS.spd-1);}
+      if(SS.rep&&had&&!u.tg&&had.got){for(const o of R.troops)o.hp=Math.min(hgMaxHp(o),o.hp+hgMaxHp(o)*SS.rep);}return;}
+    const sa2=i/Math.max(1,N)*Math.PI*2+R.t*0.25,rad=72+(i%2)*22,ox=R.down1&&R.coop?R.p2.x:R.tx,oy=R.down1&&R.coop?R.p2.y:R.ty;
+    const gx=ox+Math.cos(sa2)*rad,gy=oy+Math.sin(sa2)*rad,dd=dist(u.x,u.y,gx,gy);if(dd>2){const k=Math.min(1,160*dt/dd);u.x+=(gx-u.x)*k;u.y+=(gy-u.y)*k;}
+    // fuoco di sbarramento: abbatte un proiettile nemico vicino
+    if(SS.flak){u.fk=(u.fk||0)-dt;if(u.fk<=0){let b=null,bd=75;for(const p of R.proj)if(p.k==='e'&&p.l>0){const d0=dist(p.x,p.y,u.x,u.y);if(d0<bd){bd=d0;b=p;}}if(b){b.l=0;u.fk=1.5;bolt(u.x,u.y,18,b.x,b.y,b.h||20,T0.col);burst(b.x,b.y,T0.col,5,b.h||20);}}}
+    const RNG=T0.rng*SS.rng;u.cd-=dt;let tg=null;const inR=R.enemies.filter(e=>!e.dead&&dist(e.x,e.y,u.x,u.y)<=RNG);
+    if(inR.length)tg=u.id==='tSniper'?inR.reduce((a,b)=>b.hp>a.hp?b:a):nearest(inR,u.x,u.y);
+    if(tg){u.a=Math.atan2(tg.y-u.y,tg.x-u.x);if(u.cd<=0){u.cd=T0.rate/(1+0.2*T('warlord'))/SS.rate;let dmg=st.dmg*T0.dmg*(1+0.1*lv(u.id))*(1+0.12*T('troopDmg'))*SS.dmgM;
+      if(SS.crit&&Math.random()<SS.crit){dmg*=3;txt(tg.x,tg.y,'PUNTO DEBOLE','#c8a0ff',11,40);}
+      if(T0.aoe){const fl=Math.max(0.5,dist(u.x,u.y,tg.x,tg.y)/260);R.proj.push({k:'s',x:u.x,y:u.y,h:20,sx:u.x,sy:u.y,tx:tg.x,ty:tg.y,vx:(tg.x-u.x)/fl,vy:(tg.y-u.y)/fl,l:fl,t0:fl,dmg,aoe:T0.aoe*SS.aoe});}
+      else R.proj.push({k:'a',x:u.x,y:u.y,h:20,vx:Math.cos(u.a)*T0.v,vy:Math.sin(u.a)*T0.v,dmg,pierce:(u.id==='tSniper'?2:0)+SS.pierce,hitS:new Set(),l:RNG/T0.v+0.15,tgh:true,c:T0.col});
+      if(u.id!=='tGunner'||Math.random()<0.3)sfx('shoot');}}
+    else{const ta=Math.atan2(gy-u.y,gx-u.x);if(dd>4)u.a=ta;}});
+  hgThreats(dt);};})();
+// i nemici colpiscono la scorta: proiettili intercettati, speronamenti, mortai e kamikaze
+function hgThreats(dt){if(!R.troops.length)return;const dfl=1-0.06*T('deflect');
+  const al=R.troops.filter(u=>!u.dead);
+  for(const p of R.proj){if(p.l<=0)continue;
+    // una parte dei tiratori nemici prende di mira la scorta
+    if(p.k==='e'&&!p.hgN){p.hgN=1;if(al.length&&!p.sn&&Math.random()<HG_AIM){let u=null,bd=1e9;for(const o of al){const d1=dist(p.x,p.y,o.x,o.y);if(d1<bd){bd=d1;u=o;}}const d0=bd;if(u&&d0<320&&d0>1){const v=Math.hypot(p.vx,p.vy);p.vx=(u.x-p.x)/d0*v;p.vy=(u.y-p.y)/d0*v;}}}
+    if(p.k==='e'){for(const u of R.troops){if(u.dead)continue;if(dist(p.x,p.y,u.x,u.y)<TROOP[u.id].r*UNIT_SC+5){hgDamage(u,p.dmg*dfl);p.l=0;burst(p.x,p.y,'#ff8a8a',4,18);break;}}}
+    else if(p.k==='em'&&!p.hgT&&p.l<=dt*1.6){p.hgT=1;for(const u of R.troops.slice())if(dist(u.x,u.y,p.tx,p.ty)<34)hgDamage(u,p.dmg*dfl);}}
+  for(const e of R.enemies){const D=e.d;
+    if(e.dead){if(D.bomb&&!e.hgB){e.hgB=1;if(dist(e.x,e.y,R.tx,R.ty)<90)for(const u of R.troops.slice())if(dist(u.x,u.y,e.x,e.y)<60)hgDamage(u,e.dmg*0.6);}continue;}
+    if(D.ranged)continue;for(const u of R.troops){if(u.dead)continue;const rr=(D.r||8)+TROOP[u.id].r*UNIT_SC+2;if(dist(e.x,e.y,u.x,u.y)<rr){hgDamage(u,e.dmg*0.8*dt*(D.boss?2:1));break;}}}}
+// veterani: ogni ondata superata da una navicella in volo vale esperienza (★ a 3, 6, 10 ondate)
+(function(){const _nw=nextWave;nextWave=function(){const r=_nw.apply(this,arguments);try{if(hgOn()&&R.troops)for(const u of R.troops){u.wv=(u.wv||0)+1;const v=u.wv>=10?3:u.wv>=6?2:u.wv>=3?1:0;if(v>(u.vet|0)){const f=u.hp/hgMaxHp(u);u.vet=v;u.hp=hgMaxHp(u)*f;txt(u.x,u.y,'★'.repeat(v)+' VETERANO','#ffd54a',12,40);}}}catch(e){console.error(e);}return r;};})();
+// barre vita sopra le navicelle
+(function(){const _dr=draw;draw=function(){const r=_dr.apply(this,arguments);try{if(R&&R.troops&&hgOn()&&R.troops.length){g.save();g.setTransform(cv._d,0,0,cv._d,0,0);
+  for(const u of R.troops){if(u.dead)continue;const mh=hgMaxHp(u),f=Math.max(0,Math.min(1,u.hp/mh));const p=proj(u.x,34,u.y),w=Math.max(18,26*p[2]*1.6),hh=4,X=p[0]-w/2,Y=p[1];
+    if(u.hitF>0){g.globalAlpha=1;}else g.globalAlpha=f<1?0.95:0.75;
+    g.fillStyle='#000b';rr(X-1.5,Y-1.5,w+3,hh+3,3);g.fill();g.fillStyle=f>0.6?'#7dff6a':f>0.3?'#ffe14d':'#ff5a6e';rr(X,Y,w*f,hh,2);g.fill();
+    if(u.vet){g.font="bold 9px 'Russo One',sans-serif";g.textAlign='center';g.fillStyle='#ffd54a';g.strokeStyle='#000';g.lineWidth=2.5;const s='★'.repeat(u.vet);g.strokeText(s,p[0],Y-3);g.fillText(s,p[0],Y-3);}}
+  g.restore();}}catch(e){}return r;};})();
+// ---------------- HANGAR (menu) ----------------
+function hgSprite(id){const R0=R;try{const T0=TROOP[id];if(!R)R={camX:CX,camY:CY,tx:CX,ty:CY,t:0,fx:[]};let sp;try{sp=allySprite(T0,Math.round(SPR_DIRS*0.75)%SPR_DIRS);}finally{R=R0;}const c=document.createElement('canvas');c.width=72;c.height=60;const x=c.getContext('2d');const k=Math.min(64/sp.c.width,54/sp.c.height)*1.9;x.drawImage(sp.c,36-sp.c.width*k/2,32-sp.c.height*k/2,sp.c.width*k,sp.c.height*k);return c.toDataURL();}catch(e){R=R0;return '';}}
+const HG_IMG={};
+function openHangar(){if(R)return;sfx('click');hgS();
+  const cards=HG_SQ.map(q=>{const u=hgU(q.id),r=hgRank(q.id),ok=hgUnlocked(q),T0=TROOP[q.id],s=hgStat(q.id,0),tot=u.hull+u.gun,nx=HG_RANK_AT[r];
+    if(HG_IMG[q.id]==null)HG_IMG[q.id]=hgSprite(q.id);
+    const img=HG_IMG[q.id]?`<img src="${HG_IMG[q.id]}" alt="">`:`<span>${q.ic}</span>`;
+    if(!ok)return `<div class="hgCard off" style="--c:${T0.col}"><div class="hgPic">${img}</div><div class="hgBody"><div class="hgN">${q.n} <small>🔒</small></div><div class="hgD">Sbloccalo in 🧬 Evoluzioni</div></div></div>`;
+    const btn=(k,lb,ef)=>{const l=u[k],c=hgCost(l),mx=l>=HG_MAX;return `<button class="hgUp${mx?' mx':S.frag<c?' no':''}" onclick="hgBuy('${q.id}','${k}')"><b>${lb} <i>Lv ${l}</i></b><small>${mx?'MAX':ef}</small><em>${mx?'':'◇ '+fmt(c)}</em></button>`;};
+    const rk=q.ranks.map((x,i)=>`<li class="${r>i?'on':''}"><b>${['I','II','III'][i]}</b> ${x.n}<small>${x.d}</small></li>`).join('');
+    return `<div class="hgCard" style="--c:${T0.col}"><div class="hgPic">${img}<div class="hgRk">${r?'★'.repeat(r):'—'}</div></div><div class="hgBody">
+      <div class="hgN">${q.n}<small>Grado ${['—','I','II','III'][r]}</small></div>
+      <div class="hgSt"><span>❤️ ${Math.round(q.hp*100*s.hpM)}% vita torre</span><span>⚔️ +${Math.round((s.dmgM-1)*100)}% danno</span></div>
+      <div class="hgBar"><i style="width:${Math.min(100,tot/30*100)}%"></i><span>${nx?`${tot}/${nx} → Grado ${['I','II','III'][r]}`:'Grado massimo'}</span></div>
+      <div class="hgBtns">${btn('hull','🛡 Scafo','+10% vita')}${btn('gun','⚔️ Armi','+8% danno')}</div>
+      <ul class="hgRanks">${rk}</ul></div></div>`;}).join('');
+  const mods=HG_MOD.map(M=>{const l=hgM(M.id),c=hgModCost(M,l),mx=l>=M.max;return `<button class="hgMod${mx?' mx':S.frag<c?' no':''}" onclick="hgBuyMod('${M.id}')"><span class="hgMi">${M.ic}</span><span class="hgMt"><b>${M.n} <i>${l}/${M.max}</i></b><small>${M.d(l)}</small></span><em>${mx?'MAX':'◇ '+fmt(c)}</em></button>`;}).join('');
+  modal(`<div class="hgM"><div class="hgHead"><div><div class="goTag">La tua flotta</div><div class="hgTitle">🛸 Hangar della Scorta</div></div><span class="pill frag">◇ ${fmt(S.frag)}</span></div>
+    <p class="hgSub">In partita le navicelle di scorta hanno una barra vita: proteggono la torre intercettando i colpi, ma possono essere abbattute. Chi sopravvive alle ondate diventa <b>veterano ★</b> (+10% danno e vita per stella).</p>
+    <div class="hgScroll"><div class="hgList">${cards}</div><div class="hgSec">Moduli dell'hangar</div><div class="hgMods">${mods}</div></div>
+    <button class="b3" style="width:100%;margin-top:10px" onclick="hideModal()">Chiudi</button></div>`);}
+function hgBuy(id,k){const u=hgU(id),l=u[k],c=hgCost(l);if(l>=HG_MAX)return;if(S.frag<c){toast('Servono ◇ '+fmt(c));return;}
+  const r0=hgRank(id);S.frag-=c;u[k]++;save();sfx('buy');const r1=hgRank(id);if(r1>r0){const q=HG_SQ.find(x=>x.id===id);sfx('badge');toast('★ '+q.n+': Grado '+['I','II','III'][r1-1]+' — '+q.ranks[r1-1].n);}
+  const sc=$('ovBox')?$('ovBox').querySelector('.hgScroll'):null,top=sc?sc.scrollTop:0;openHangar();const sc2=$('ovBox').querySelector('.hgScroll');if(sc2)sc2.scrollTop=top;hgHome();}
+function hgBuyMod(id){const M=HG_MOD.find(x=>x.id===id),l=hgM(id),c=hgModCost(M,l);if(l>=M.max)return;if(S.frag<c){toast('Servono ◇ '+fmt(c));return;}
+  S.frag-=c;hgS().m[id]=l+1;save();sfx('buy');const sc=$('ovBox').querySelector('.hgScroll'),top=sc?sc.scrollTop:0;openHangar();const sc2=$('ovBox').querySelector('.hgScroll');if(sc2)sc2.scrollTop=top;hgHome();}
+// sezione dedicata nella Home (prima del Multigiocatore)
+function hgHome(){try{const home=$('sHome');if(!home)return;let c=$('hgCard');
+  if(!c){const secs=[...home.querySelectorAll('.hSec')];const mp=secs.find(x=>/MULTIGIOCATORE/i.test(x.textContent))||secs[secs.length-1];if(!mp)return;
+    mp.insertAdjacentHTML('beforebegin','<div class="hSec" id="hgSec"><span>🛸</span>HANGAR</div><button class="afkCard hgHomeCard" id="hgCard" onclick="openHangar()"><span class="afkIc">🛸</span><span class="afkTx"><b>Hangar della Scorta</b><small id="hgInfo"></small></span><span class="afkVal" id="hgVal"></span></button>');c=$('hgCard');}
+  const un=HG_SQ.filter(hgUnlocked),rk=un.reduce((a,q)=>a+hgRank(q.id),0);
+  const costs=un.flatMap(q=>[hgCost(hgU(q.id).hull),hgCost(hgU(q.id).gun)]).concat(HG_MOD.filter(M=>hgM(M.id)<M.max).map(M=>hgModCost(M,hgM(M.id)))),cheap=costs.length?Math.min(...costs):Infinity;
+  const i=$('hgInfo'),v=$('hgVal');if(i)i.textContent=un.length?`${un.length}/5 reparti · ${rk}/${un.length*3} gradi`:'Sblocca la scorta in 🧬 Evoluzioni';
+  if(v)v.innerHTML=un.length&&S.frag>=cheap?'<i class="hgDot">▲</i> Potenzia':'›';c.classList.toggle('hgReady',!!(un.length&&S.frag>=cheap));}catch(e){}}
+(function(){const _rh=typeof renderHome==='function'?renderHome:null;if(_rh)renderHome=function(){const r=_rh.apply(this,arguments);hgHome();return r;};})();
+try{hgHome();}catch(e){}
+// notizia nella casella di posta
+try{if(Array.isArray(MAIL_LOCAL)&&!MAIL_LOCAL.find(m=>m.id==='p220'))MAIL_LOCAL.unshift({id:'p220',ic:'🛸',t:'Novità: Hangar della Scorta',from:"NABBINATOR'S STUDIO",ts:'2026-12-06',
+  b:"Le navicelle di scorta ora hanno una barra vita!\n\n• Intercettano i colpi diretti alla torre e possono essere abbattute\n• Dopo l'abbattimento tornano in volo dalla Baia di riparazione\n• Chi sopravvive alle ondate diventa veterano ★ (fino a ★★★)\n• Nuovo Hangar nella Home: potenzia Scafo e Armi di ogni reparto con i Frammenti ◇, sblocca i Gradi I, II e III e i moduli Baia di riparazione, Nanoriparatori e Protocollo Fenice"});}catch(e){}
+
 (function(){const s=document.createElement('style');s.id='v18css';s.textContent=`
 /* ---- FAZIONI ---- */
 #facPick{position:fixed;inset:0;z-index:9000;background:radial-gradient(ellipse at 50% 0,#2a1a5a,#05020e 70%);display:flex;flex-direction:column;gap:10px;padding:calc(16px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));overflow:auto;animation:fpIn .5s ease-out}
@@ -6151,6 +6281,47 @@ try{BGT[0].d='Parte dal settore, nuova era ogni 10 ondate';BGT[1].d='Era inizial
 body.dmOn #upDrawer,body.dmOn #upHint,body.dmOn #bCoinW,body.dmOn #bWaveF,body.dmOn #bWave,body.dmOn #abBtn{display:none!important}
 body.dmOn #battle .wavebar,body.dmOn #wavePrev,body.dmOn #misPill{display:none!important}
 body.dmOn #bFrag,body.dmOn #battle .hpbar{display:none!important}
+`;document.head.appendChild(s);})();
+
+(function(){const s=document.createElement('style');s.id='v22hcss';s.textContent=`.hgM{text-align:left;max-height:84vh;display:flex;flex-direction:column}
+.hgScroll{overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;padding-right:2px}
+.hgHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hgTitle{font-family:'Russo One',sans-serif;font-size:22px;color:#fff}
+.hgSub{font-size:12.5px;opacity:.85;margin:6px 0 8px;line-height:1.35}
+.hgList{display:flex;flex-direction:column;gap:8px}
+.hgCard{display:flex;gap:10px;padding:10px;border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:inset 0 0 18px color-mix(in srgb,var(--c) 12%,transparent)}
+.hgCard.off{opacity:.55;filter:grayscale(.6)}
+.hgPic{width:64px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;background:radial-gradient(circle,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%)}
+.hgPic img{width:64px;height:54px;object-fit:contain}.hgPic span{font-size:34px}
+.hgRk{font-size:12px;color:#ffd54a;letter-spacing:1px;margin-top:2px}
+.hgBody{flex:1;min-width:0}
+.hgN{font-family:'Russo One',sans-serif;font-size:16px;color:var(--c);display:flex;justify-content:space-between;align-items:baseline}
+.hgN small{font-family:inherit;font-size:11px;color:#ffd54a}
+.hgD{font-size:12px;opacity:.8}
+.hgSt{display:flex;gap:10px;font-size:11.5px;opacity:.9;margin:3px 0}
+.hgBar{position:relative;height:14px;border-radius:7px;background:#0008;overflow:hidden;margin:4px 0 6px}
+.hgBar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--c),#ffd54a);opacity:.75}
+.hgBar span{position:relative;display:block;text-align:center;font-size:10px;line-height:14px;color:#fff;text-shadow:0 1px 2px #000}
+.hgBtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hgUp{display:flex;flex-direction:column;align-items:flex-start;padding:6px 8px;border-radius:10px;border:1px solid #ffffff22;background:linear-gradient(180deg,#2a3a6a,#18224a);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.hgUp b{font-size:12.5px}.hgUp b i{font-style:normal;color:#9fd8ff;font-size:11px}
+.hgUp small{font-size:10.5px;opacity:.8}.hgUp em{font-style:normal;font-size:12px;color:#5ff1ff;margin-top:2px}
+.hgUp.no{opacity:.55}.hgUp.mx{background:linear-gradient(180deg,#5a4a10,#2a2208)}.hgUp.mx em{display:none}
+.hgUp:active,.hgMod:active{transform:scale(.97)}
+.hgRanks{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.hgRanks li{font-size:11px;opacity:.45;line-height:1.25}.hgRanks li b{display:inline-block;width:22px;color:#ffd54a}
+.hgRanks li small{display:block;margin-left:22px;font-size:10px;opacity:.85}
+.hgRanks li.on{opacity:1}.hgRanks li.on::after{content:''}
+.hgSec{font-family:'Russo One',sans-serif;font-size:14px;margin:10px 0 6px;color:#ffd54a}
+.hgMods{display:flex;flex-direction:column;gap:6px}
+.hgMod{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;border:1px solid #ffffff22;background:linear-gradient(180deg,#262046,#15102c);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.hgMi{font-size:24px}.hgMt{flex:1;min-width:0}.hgMt b{font-size:13px}.hgMt b i{font-style:normal;color:#9fd8ff;font-size:11px}
+.hgMt small{display:block;font-size:10.5px;opacity:.8}
+.hgMod em{font-style:normal;color:#5ff1ff;font-size:12px;white-space:nowrap}
+.hgMod.no{opacity:.55}.hgMod.mx em{color:#ffd54a}
+
+.hgHomeCard .afkTx{display:flex;flex-direction:column;align-items:flex-start}.hgHomeCard .afkTx b{font-size:16px}.hgHomeCard .afkTx small{font-size:11.5px;opacity:.8}
+.hgHomeCard.hgReady{box-shadow:0 0 0 1px #5ff1ff88,0 0 18px #5ff1ff44}.hgDot{font-style:normal;color:#7dff6a}
 `;document.head.appendChild(s);})();
 
 try{if(typeof renderHome==='function'&&curScreen==='sHome')renderHome();}catch(e){}
