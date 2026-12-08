@@ -779,10 +779,10 @@ Ecco un piccolo regalo di benvenuto per iniziare: 3 nuclei ✦.`},{id:"p170",ic:
   background:radial-gradient(120% 140% at 0% 0%,rgba(255,255,255,.18),transparent 45%),radial-gradient(90% 120% at 100% 100%,rgba(255,190,60,.25),transparent 55%),linear-gradient(115deg,#4b14d8,#a11fd6 45%,#ff2d8a)!important;
   border:1px solid rgba(255,255,255,.28)!important;box-shadow:0 6px 0 #3a0750,0 0 26px rgba(255,45,154,.45)!important;border-radius:22px!important}
 .hTidy #mpBtn.arCard::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 10px,transparent 10px 22px);pointer-events:none}
-.hTidy #mpBtn.arCard::after{content:'';position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-18deg);animation:arShine 3.8s ease-in-out infinite;pointer-events:none}
-@keyframes arShine{0%,55%{left:-60%}100%{left:130%}}
+.hTidy #mpBtn.arCard::after{content:'';position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-18deg);animation:arShine 3.8s ease-in-out infinite;pointer-events:none;will-change:transform}
+@keyframes arShine{0%,55%{transform:translateX(0) skewX(-18deg)}100%{transform:translateX(480%) skewX(-18deg)}}
 .arEm{position:relative;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff3,#2a0640 70%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 0 18px rgba(255,214,90,.55)}
-.arEm::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#ffd54a,#ff2d9a,#7a5cff,#45e9ff,#ffd54a);-webkit-mask:radial-gradient(circle,transparent 30px,#000 31px);mask:radial-gradient(circle,transparent 30px,#000 31px);animation:arSpin 4s linear infinite}
+.arEm::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#ffd54a,#ff2d9a,#7a5cff,#45e9ff,#ffd54a);-webkit-mask:radial-gradient(circle,transparent 30px,#000 31px);mask:radial-gradient(circle,transparent 30px,#000 31px)}
 @keyframes arSpin{to{transform:rotate(360deg)}}
 .arEm i{font-style:normal;font-size:32px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));animation:arPulse 1.8s ease-in-out infinite}
 @keyframes arPulse{50%{transform:scale(1.1) rotate(-6deg)}}
@@ -840,7 +840,8 @@ Ecco un piccolo regalo di benvenuto per iniziare: 3 nuclei ✦.`},{id:"p170",ic:
 .hTidy #dlbCard .dlbFoot{margin-top:6px}
 .hTidy #dlbCard .dlbStat{padding:3px 4px!important}
 .hTidy #dlbCard .dlbEmpty{padding:10px 0!important}
-`,document.head.appendChild(t)})(),(function(){const t=document.createElement("style");t.id="v18css",t.textContent=`
+`,document.head.appendChild(t)})(),(function(){let t=0;const e=a=>{try{if(t++>3)return;let o=document.getElementById("errBox");o||(o=document.createElement("div"),o.id="errBox",o.style.cssText="position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#3a0010;color:#ffd0d8;border:1px solid #ff4d6d;border-radius:10px;padding:8px 10px;font:11px monospace;white-space:pre-wrap;max-height:40vh;overflow:auto",o.onclick=()=>o.remove(),document.body.appendChild(o)),o.textContent+=(o.textContent?`
+`:"")+"⚠ "+String(a).slice(0,240)}catch{}};window.addEventListener("error",a=>e((a.message||"errore")+" @"+(a.lineno||"")+":"+(a.colno||""))),window.addEventListener("unhandledrejection",a=>{const o=a.reason,i=o&&(o.message||String(o))||"";/fetch|network|Failed|appcheck|aborted|Load failed/i.test(i)||e("promise: "+i)})})(),(function(){try{const t=spaceScene;spaceScene=function(e,a,o){if(!(o==="home"&&e&&e.offsetParent===null))return t.apply(this,arguments)}}catch{}})(),(function(){const t=document.createElement("style");t.id="v18css",t.textContent=`
 /* ---- FAZIONI ---- */
 #facPick{position:fixed;inset:0;z-index:9000;background:radial-gradient(ellipse at 50% 0,#2a1a5a,#05020e 70%);display:flex;flex-direction:column;gap:10px;padding:calc(16px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));overflow:auto;animation:fpIn .5s ease-out}
 @keyframes fpIn{from{opacity:0}}
