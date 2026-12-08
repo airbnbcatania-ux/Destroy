@@ -54,6 +54,10 @@ public class MainActivity extends Activity {
     // ID dei prodotti: devono essere identici a quelli creati in Play Console -> Monetizza -> Prodotti in-app
     private static final String[] PRODUCTS = {"nuc_10", "nuc_60", "nuc_150"};
     private BillingClient billing;
+    // token degli acquisti ricevuti davvero da Google Play: solo questi possono dare nuclei
+    private final java.util.Map<String, String> verified = new java.util.concurrent.ConcurrentHashMap<>();
+    // il ponte degli acquisti risponde solo quando è aperta la pagina del gioco
+    private volatile boolean trusted = false;
     private final Map<String, ProductDetails> details = new HashMap<>();
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -85,6 +89,16 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) { trusted = isGameUrl(url); super.onPageStarted(view, url, icon); }
+            // dentro l'app si naviga solo sul gioco e sulle pagine di accesso; ogni altro link si apre nel browser
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                String u = req.getUrl().toString();
+                if (isGameUrl(u) || isLoginUrl(u)) return false;
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, req.getUrl())); } catch (Exception e) { }
+                return true;
+            }
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (req.isForMainFrame() && !usedOffline) { usedOffline = true; view.loadUrl(OFFLINE_URL); }
             }
@@ -101,6 +115,13 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else if (isOnline()) web.loadUrl(ONLINE_URL);
         else { usedOffline = true; web.loadUrl(OFFLINE_URL); }
+    }
+
+    private static boolean isGameUrl(String u) {
+        return u != null && (u.startsWith("https://airbnbcatania-ux.github.io/Destroy") || u.startsWith("file:///android_asset/"));
+    }
+    private static boolean isLoginUrl(String u) {
+        return u != null && (u.startsWith("https://accounts.google.com/") || u.startsWith("https://destroy-battili-tutti-ab5aa.firebaseapp.com/"));
     }
 
     private boolean isOnline() {
@@ -178,6 +199,7 @@ public class MainActivity extends Activity {
         if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) { js("try{iapEvent('pending')}catch(e){}"); return; }
         if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return;
         for (String id : p.getProducts()) {
+            verified.put(p.getPurchaseToken(), id);
             // il gioco aggiunge i nuclei, salva e poi chiama DestroyBilling.consume(token)
             js("try{iapGrant(" + JSONObject.quote(id) + "," + JSONObject.quote(p.getPurchaseToken()) + ")}catch(e){}");
         }
@@ -186,13 +208,15 @@ public class MainActivity extends Activity {
     private void js(String code) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); }); }
 
     private class BillingBridge {
-        @JavascriptInterface public boolean ready() { return billing != null && billing.isReady() && !details.isEmpty(); }
+        @JavascriptInterface public boolean ready() { return trusted && billing != null && billing.isReady() && !details.isEmpty(); }
+        @JavascriptInterface public boolean verify(String id, String token) { return trusted && token != null && id != null && id.equals(verified.get(token)); }
         @JavascriptInterface public String prices() {
             JSONObject o = new JSONObject();
             try { for (ProductDetails d : details.values()) { ProductDetails.OneTimePurchaseOfferDetails of = d.getOneTimePurchaseOfferDetails(); if (of != null) o.put(d.getProductId(), of.getFormattedPrice()); } } catch (Exception e) { }
             return o.toString();
         }
         @JavascriptInterface public void buy(String id) {
+            if (!trusted) return;
             runOnUiThread(() -> {
                 ProductDetails d = details.get(id);
                 if (d == null || billing == null) { js("try{iapEvent('error','prodotto non disponibile')}catch(e){}"); return; }
@@ -202,7 +226,8 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void consume(String token) {
-            if (billing == null) return;
+            if (billing == null || !trusted || token == null || !verified.containsKey(token)) return;
+            verified.remove(token);
             billing.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(token).build(), (r, t) -> { });
         }
     }
